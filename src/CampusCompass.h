@@ -5,11 +5,27 @@ using namespace std;
 
 class CampusCompass {
 private:
-    // Think about what member variables you need to initialize
-    // perhaps some graph representation?
+    struct Edge {
+        int destination;
+        int weight;
+    };
+    struct ClassInfo {
+        int locationId;
+        std::string startTime;
+        std::string endTime;
+    };
+    struct Student {
+        std::string name;
+        int residenceId;
+        std::vector<std::string> classes;
+    };
+    std::unordered_map<int, std::vector<Edge>> graph;
+    std::unordered_map<int, std::string> locationNames;
+    std::unordered_map<std::string, ClassInfo> classInfo;
+    std::unordered_map<std::string, Student> students;
+    std::set<std::pair<int, int>> closedEdges;
 public:
-    // Think about what helper functions you will need in the algorithm
-    CampusCompass(); // constructor
-    bool ParseCSV(const string &edges_filepath, const string &classes_filepath);
-    bool ParseCommand(const string &command);
+    CampusCompass();
+    bool ParseCSV(const std::string &edges_filepath, const std::string &classes_filepath);
+    bool ParseCommand(const std::string &command);
 };
