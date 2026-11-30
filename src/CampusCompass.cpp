@@ -51,6 +51,54 @@ bool parseInteger(const string &text, int &number) {
     return true;
 }
 
+// Checks if a UFID contains exactly 8 digits
+bool isValidUFID(const string &id) {
+    if (id.length() != 8) {
+        return false;
+    }
+    for (char digit : id) {
+        if (digit < '0' || digit > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Checks if a name contains only letters and spaces
+bool isValidName(const string &name) {
+    if (name.empty()) {
+        return false;
+    }
+    bool hasLetter = false;
+    for (char character : name) {
+        if ((character >= 'A' && character <= 'Z') ||
+            (character >= 'a' && character <= 'z')) {
+            hasLetter = true;
+            }
+        else if (character != ' ') {
+            return false;
+        }
+    }
+    return hasLetter;
+}
+
+// Checks for exactly 3 capital letters followed by 4 digits
+bool isValidClassCode(const string &code) {
+    if (code.length() != 7) {
+        return false;
+    }
+    for (int i = 0; i < 3; i++) {
+        if (code[i] < 'A' || code[i] > 'Z') {
+            return false;
+        }
+    }
+    for (int i = 3; i < 7; i++) {
+        if (code[i] < '0' || code[i] > '9') {
+            return false;
+        }
+    }
+    return true;
+}
 
 // Initial constructor
 CampusCompass::CampusCompass() {
@@ -59,9 +107,7 @@ CampusCompass::CampusCompass() {
 
 
 // Load the campus graph and class information.
-bool CampusCompass::ParseCSV(
-    const string &edges_filepath,
-    const string &classes_filepath) {
+bool CampusCompass::ParseCSV(const string &edges_filepath, const string &classes_filepath) {
     ifstream edgesFile(edges_filepath);
     ifstream classesFile(classes_filepath);
 
@@ -209,10 +255,138 @@ bool CampusCompass::ParseCSV(
 
 // Process commands entered by the user
 bool CampusCompass::ParseCommand(const string &command) {
+    stringstream input(command);
+    string commandType;
 
-    // Still gotta implement this later
+    // Reads the command name
+    if (!(input >> commandType)) {
+        cout << "unsuccessful" << endl;
+        return false;
+    }
 
-    (void)command;
+    // Handle remove command
+    if (commandType == "remove") {
+        string studentID;
+        string extra;
 
-    return false;
+        // Read the UFID and reject additional information
+        if (!(input >> studentID) || (input >> extra)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Check UFID format
+        if (!isValidUFID(studentID)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Search for the student
+        auto student = students.find(studentID);
+        if (student == students.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Remove the student
+        students.erase(student);
+        cout << "successful" << endl;
+        return true;
+    }
+
+    // Handle insert command
+    if (commandType != "insert") {
+        cout << "unsuccessful" << endl;
+        return false;
+    }
+
+    // Reads the quoted student name
+    input >> ws;
+
+    if (input.peek() != '"') {
+        cout << "unsuccessful" << endl;
+        return false;
+    }
+
+    // Skips the opening quotation mark
+    input.get();
+
+    string studentName;
+
+    //Read everything until the closing quotation mark
+    if (!getline(input, studentName, '"')) {
+        cout << "unsuccessful" << endl;
+        return false;
+    }
+
+    // Read the remaining student information
+    string studentID;
+    int residenceID;
+    int numberOfClasses;
+
+    if (!(input >> studentID >> residenceID >> numberOfClasses)) {
+        cout << "unsuccessful" << endl;
+        return false;
+    }
+
+    // Validate the basic student information.
+    if (!isValidName(studentName) ||
+        !isValidUFID(studentID) ||
+        students.find(studentID) != students.end() ||
+        graph.find(residenceID) == graph.end() ||
+        numberOfClasses < 1 ||
+        numberOfClasses > 6) {
+
+        cout << "unsuccessful" << endl;
+        return false;
+    }
+
+    // Read the student's classes
+    vector<string> classCodes;
+
+    for (int i = 0; i < numberOfClasses; i++) {
+
+        string classCode;
+
+        if (!(input >> classCode)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Check class code format
+        if (!isValidClassCode(classCode)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Check that the class actually exists
+        if (classInfo.find(classCode) == classInfo.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        classCodes.push_back(classCode);
+    }
+
+    // Reject additional unexpected information
+    string extra;
+
+    if (input >> extra) {
+        cout << "unsuccessful" << endl;
+        return false;
+    }
+
+    // All validation passed and create the student
+    Student newStudent;
+
+    newStudent.name = studentName;
+    newStudent.residenceId = residenceID;
+    newStudent.classes = classCodes;
+
+    // Store the student using their UFID as the key
+    students[studentID] = newStudent;
+
+    cout << "successful" << endl;
+
+    return true;
 }
