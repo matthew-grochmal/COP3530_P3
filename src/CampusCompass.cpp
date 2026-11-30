@@ -324,6 +324,160 @@ CampusCompass::ShortestPathResult CampusCompass::Dijkstra(int startID) const {
     return result;
 }
 
+vector<int> CampusCompass::GetStudentZoneLocations(const Student &student) const {
+
+    // Find all shortest paths from the student's residence
+    ShortestPathResult paths = Dijkstra(student.residenceId);
+
+    // Store every location that belongs to the Student Zone
+    set<int> zoneLocations;
+
+    // The residence is always included
+    zoneLocations.insert(student.residenceId);
+
+    // Go through each of the student's classes
+    for (const string &classCode : student.classes) {
+
+        // Find the location of this class
+        int classLocation = classInfo.at(classCode).locationId;
+
+        // Check whether the class is reachable
+        auto distance = paths.distances.find(classLocation);
+
+        if (distance == paths.distances.end() ||
+            distance->second == numeric_limits<int>::max()) {
+            return {};
+            }
+
+        // Start at the class location
+        int currentLocation = classLocation;
+        zoneLocations.insert(currentLocation);
+
+        // Follow the previous map backwards until we reach home
+        while (currentLocation != student.residenceId) {
+            auto previousLocation = paths.previous.find(currentLocation);
+
+            // Make sure a previous location exists
+            if (previousLocation == paths.previous.end()) {
+                return {};
+            }
+
+            // Move backward along the shortest path
+            currentLocation = previousLocation->second;
+
+            // Add this location to our collection
+            zoneLocations.insert(currentLocation);
+        }
+    }
+
+    // Convert the set into a vector
+    vector<int> result(zoneLocations.begin(), zoneLocations.end());
+    return result;
+}
+
+int CampusCompass::CalculateStudentZone(const Student &student) const {
+
+    // Get every location used in the student's shortest paths
+    vector<int> zoneLocations = GetStudentZoneLocations(student);
+    if (zoneLocations.empty()) {
+        return -1;
+    }
+
+    // Create a set for quickly checking whether a location belongs to the zone
+    unordered_set<int> zoneSet(zoneLocations.begin(), zoneLocations.end());
+
+    // Keep track of locations already included in the MST
+    unordered_set<int> visited;
+
+    // Process the cheapest edge first
+    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<pair<int, int>>> edgesToCheck;
+    int totalCost = 0;
+
+    // Start at the student's residence
+    int startLocation = student.residenceId;
+    visited.insert(startLocation);
+
+    // Add the starting location's eligible edges
+    for (const Edge &edge : graph.at(startLocation)) {
+        int nextLocation = edge.destination;
+
+        // Only consider locations inside the Student Zone
+        if (zoneSet.find(nextLocation) == zoneSet.end()) {
+            continue;
+        }
+
+        // Store the edge in a consistent order
+        pair<int, int> edgeKey;
+
+        if (startLocation < nextLocation) {
+            edgeKey = {startLocation, nextLocation};
+        }
+        else {
+            edgeKey = {nextLocation, startLocation};
+        }
+
+        // Skip closed edges
+        if (closedEdges.find(edgeKey) != closedEdges.end()) {
+            continue;
+        }
+        edgesToCheck.emplace(edge.weight, nextLocation);
+    }
+
+    // Continue until every zone location has been visited
+    while (!edgesToCheck.empty() && visited.size() < zoneSet.size()) {
+
+        // Get the cheapest available edge
+        int edgeWeight = edgesToCheck.top().first;
+        int nextLocation = edgesToCheck.top().second;
+        edgesToCheck.pop();
+
+        // Skip locations already included in the MST
+        if (visited.find(nextLocation) != visited.end()) {
+            continue;
+        }
+
+        // Add the new location to the MST
+        visited.insert(nextLocation);
+        totalCost += edgeWeight;
+
+        // Look at all edges leaving the newly added location
+        for (const Edge &edge : graph.at(nextLocation)) {
+            int neighbor = edge.destination;
+
+            // Only consider locations inside the Student Zone
+            if (zoneSet.find(neighbor) == zoneSet.end()) {
+                continue;
+            }
+
+            // Skip locations already visited
+            if (visited.find(neighbor) != visited.end()) {
+                continue;
+            }
+
+            // Store the edge in a consistent order
+            pair<int, int> edgeKey;
+
+            if (nextLocation < neighbor) {
+                edgeKey = {nextLocation, neighbor};
+            }
+            else {
+                edgeKey = {neighbor, nextLocation};
+            }
+            // Skip closed edges
+            if (closedEdges.find(edgeKey) != closedEdges.end()) {
+                continue;
+            }
+            edgesToCheck.emplace(edge.weight, neighbor);
+        }
+    }
+
+    // Make sure every location was connected
+    if (visited.size() != zoneSet.size()) {
+        return -1;
+    }
+    return totalCost;
+}
+
 // Process commands entered by the user
 bool CampusCompass::ParseCommand(const string &command) {
     stringstream input(command);
@@ -796,6 +950,40 @@ bool CampusCompass::ParseCommand(const string &command) {
             cout << classCode << ": "
                  << shortestDistance << endl;
         }
+        return true;
+    }
+
+    // Handle printStudentZone command
+    if (commandType == "printStudentZone") {
+        string studentID;
+        string extra;
+
+        // Read the student ID
+        if (!(input >> studentID) || (input >> extra)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Validate the student ID
+        if (!isValidUFID(studentID)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Find the student
+        auto student = students.find(studentID);
+        if (student == students.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Calculate the student's zone cost
+        int zoneCost = CalculateStudentZone(student->second);
+
+        // Print the result
+        cout << "Student Zone Cost For "
+             << student->second.name << ": "
+             << zoneCost << endl;
         return true;
     }
 

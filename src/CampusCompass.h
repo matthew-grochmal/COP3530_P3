@@ -28,6 +28,8 @@ private:
         unordered_map<int, int> previous;
     };
     ShortestPathResult Dijkstra(int startID) const;
+    vector<int> GetStudentZoneLocations(const Student &student) const;
+    int CalculateStudentZone(const Student &student) const;
     std::unordered_map<int, std::vector<Edge>> graph;
     std::unordered_map<int, std::string> locationNames;
     std::unordered_map<std::string, ClassInfo> classInfo;

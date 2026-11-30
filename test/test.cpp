@@ -380,3 +380,47 @@ COP3530: -1
 
     REQUIRE(captureOutput(compass, "printShortestEdges 12345678") == expected);
 }
+
+//prim
+TEST_CASE("Calculate Student Zone cost", "[student zone][algorithms]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(compass.ParseCommand(
+        "insert \"Matthew Smith\" 12345678 20 2 COP3530 MAC2311"
+    ));
+
+    string expected =
+        "Student Zone Cost For Matthew Smith: 22\n";
+
+    REQUIRE(captureOutput(
+        compass, "printStudentZone 12345678"
+    ) == expected);
+}
+TEST_CASE("Student Zone with one class", "[student zone][algorithms]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(compass.ParseCommand(
+        "insert \"Matthew Smith\" 12345678 20 1 COP3530"
+    ));
+
+    string expected =
+        "Student Zone Cost For Matthew Smith: 20\n";
+
+    REQUIRE(captureOutput(
+        compass, "printStudentZone 12345678"
+    ) == expected);
+}
+TEST_CASE("Student Zone rejects nonexistent student", "[student zone][algorithms]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE_FALSE(compass.ParseCommand("printStudentZone 12345678"));
+}
