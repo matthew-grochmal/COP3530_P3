@@ -328,8 +328,8 @@ TEST_CASE("Check connectivity after closing an edge", "[isConnected][roads]") {
     REQUIRE(captureOutput(compass, "isConnected 26 36") == "unsuccessful\n");
 }
 
-//dijkstra
-TEST_CASE("Print shortest distances", "[dijkstra]") {
+//algorithms
+TEST_CASE("Print shortest distances", "[dijkstra][algorithms]") {
 
     CampusCompass compass;
 
@@ -346,7 +346,7 @@ MAC2311: 15
 
     REQUIRE(captureOutput(compass, "printShortestEdges 12345678") == expected);
 }
-TEST_CASE("Print shortest distances with unreachable class", "[dijkstra]") {
+TEST_CASE("Print shortest distances with unreachable class", "[dijkstra][algorithms]") {
 
     CampusCompass compass;
 
@@ -362,7 +362,7 @@ ENC1102: -1
 
     REQUIRE(captureOutput(compass, "printShortestEdges 12345678") == expected);
 }
-TEST_CASE("Print shortest distances with a closed edge", "[dijkstra]") {
+TEST_CASE("Print shortest distances with a closed edge", "[dijkstra][algorithms]") {
 
     CampusCompass compass;
 
@@ -380,8 +380,6 @@ COP3530: -1
 
     REQUIRE(captureOutput(compass, "printShortestEdges 12345678") == expected);
 }
-
-//prim
 TEST_CASE("Calculate Student Zone cost", "[student zone][algorithms]") {
 
     CampusCompass compass;

@@ -9,6 +9,7 @@
 #include <unordered_set>
 #include <algorithm>
 #include <limits>
+#include <set>
 using namespace std;
 
 // Helper function to remove extra whitespace.
@@ -110,229 +111,82 @@ CampusCompass::CampusCompass() {
     // Maps and vectors will initialize themselves automatically
 }
 
-
 // Load the campus graph and class information.
-bool CampusCompass::ParseCSV(const string &edges_filepath, const string &classes_filepath) {
-    ifstream edgesFile(edges_filepath);
+bool CampusCompass::ParseCSV( const string &edges_filepath, const string &classes_filepath) {
+
+    // Create a temporary graph and load the edges
+    Graph newGraph;
+
+    if (!newGraph.loadEdges(edges_filepath)) {
+        return false;
+    }
+
+    // Open the classes CSV file
     ifstream classesFile(classes_filepath);
 
-    // Check to make sure whether both files opened successfully
-    if (!edgesFile.is_open() || !classesFile.is_open()) {
+    if (!classesFile.is_open()) {
         return false;
     }
-
-    // Temp data structures
-    // We make sure to only save them to the object after successful loading
-
-    unordered_map<int, vector<Edge>> newGraph;
-    unordered_map<int, string> newLocationNames;
     unordered_map<string, ClassInfo> newClassInfo;
-
     string line;
 
-    // First part
-
     // Skip the header row
-    if (!getline(edgesFile, line)) {
-        return false;
-    }
-
-    while (getline(edgesFile, line)) {
-
-        if (trim(line).empty()) {
-            continue;
-        }
-
-        vector<string> fields = splitCSV(line);
-
-        // Each edge should contain exactly 5 fields
-        if (fields.size() != 5) {
-            return false;
-        }
-
-        int location1;
-        int location2;
-        int weight;
-
-        // Converts the location IDs and edge weight
-        if (!parseInteger(fields[0], location1) ||
-            !parseInteger(fields[1], location2) ||
-            !parseInteger(fields[4], weight)) {
-            return false;
-        }
-
-        if (location1 <= 0 || location2 <= 0 ||
-            location1 == location2 || weight <= 0) {
-            return false;
-        }
-
-        // Check to make sure that existing location IDs have consistent names
-        if (newLocationNames.find(location1) != newLocationNames.end() &&
-            newLocationNames[location1] != fields[2]) {
-            return false;
-        }
-
-        if (newLocationNames.find(location2) != newLocationNames.end() &&
-            newLocationNames[location2] != fields[3]) {
-            return false;
-        }
-
-        // Store the building names
-        newLocationNames[location1] = fields[2];
-        newLocationNames[location2] = fields[3];
-
-        // Add the edge in both directions
-        // This makes sure our graph undirected
-
-        newGraph[location1].push_back({location2, weight});
-        newGraph[location2].push_back({location1, weight});
-    }
-
-
-    // Second part
-
-    // Skip the header row again
     if (!getline(classesFile, line)) {
         return false;
     }
 
+    // Read each class
     while (getline(classesFile, line)) {
-
         if (trim(line).empty()) {
             continue;
         }
-
         vector<string> fields = splitCSV(line);
 
-        // Each class should contain exactly 4 fields
         if (fields.size() != 4) {
             return false;
         }
-
         int locationID;
 
         if (!parseInteger(fields[1], locationID)) {
             return false;
         }
 
-        // Make sure the class location exists in our graph
-        if (newGraph.find(locationID) == newGraph.end()) {
+        // Make sure the class location exists
+        if (!newGraph.hasLocation(locationID)) {
             return false;
         }
 
-        // Makes sure the class isn't already loaded
+        // Reject duplicate class codes
         if (newClassInfo.find(fields[0]) != newClassInfo.end()) {
             return false;
         }
 
-        // Store the classes information
+        // Store the class information
         ClassInfo info;
 
-        info.locationId = locationID;
         info.startTime = fields[2];
         info.endTime = fields[3];
-
+        info.locationId = locationID;
         newClassInfo[fields[0]] = info;
     }
 
-
-    // The third part
-
-    if (newGraph.empty() ||
-        newLocationNames.empty() ||
-        newClassInfo.empty()) {
+    if (newClassInfo.empty()) {
         return false;
     }
 
-    // Copy the successfully loaded information into our CampusCompass object
-
     graph = newGraph;
-    locationNames = newLocationNames;
     classInfo = newClassInfo;
-
-    // Clear any old student or closure information
     students.clear();
-    closedEdges.clear();
 
     return true;
 }
 
-
-CampusCompass::ShortestPathResult CampusCompass::Dijkstra(int startID) const {
-    ShortestPathResult result;
-
-    // Set every location's initial distance to infinity
-    for (const auto &location : graph) {
-        result.distances[location.first] = numeric_limits<int>::max();
-    }
-
-    // Make sure the starting location exists
-    if (result.distances.find(startID) == result.distances.end()) {
-        return result;
-    }
-
-    // Process the closest location first
-    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<pair<int, int>>> locations;
-
-    // The distance from the starting location to itself is zero
-    result.distances[startID] = 0;
-    locations.push({0, startID});
-
-    // Continue until there are no more locations to process
-    while (!locations.empty()) {
-        int currentDistance = locations.top().first;
-        int currentLocation = locations.top().second;
-        locations.pop();
-
-        // Skip outdated entries
-        if (currentDistance != result.distances[currentLocation]) {
-            continue;
-        }
-
-        // Check every neighboring location
-        for (const Edge &edge : graph.at(currentLocation)) {
-            int nextLocation = edge.destination;
-
-            // Store the edge in a consistent order
-            pair<int, int> edgeKey;
-
-            if (currentLocation < nextLocation) {
-                edgeKey = {currentLocation, nextLocation};
-            }
-            else {
-                edgeKey = {nextLocation, currentLocation};
-            }
-
-            // Skip closed edges
-            if (closedEdges.find(edgeKey) != closedEdges.end()) {
-                continue;
-            }
-
-            // Calculate the distance through this neighbor
-            int newDistance = currentDistance + edge.weight;
-
-            // Check whether we found a shorter path
-            if (newDistance < result.distances[nextLocation]) {
-                result.distances[nextLocation] = newDistance;
-
-                // Remember the previous location
-                result.previous[nextLocation] = currentLocation;
-                locations.push({newDistance, nextLocation});
-            }
-        }
-    }
-    return result;
-}
-
 vector<int> CampusCompass::GetStudentZoneLocations(const Student &student) const {
-
     // Find all shortest paths from the student's residence
-    ShortestPathResult paths = Dijkstra(student.residenceId);
+    Graph::ShortestPathResult paths = graph.dijkstra(student.residenceId);
 
-    // Store every location that belongs to the Student Zone
+    // Store every location used in the Student Zone
     set<int> zoneLocations;
-
-    // The residence is always included
     zoneLocations.insert(student.residenceId);
 
     // Go through each of the student's classes
@@ -343,7 +197,6 @@ vector<int> CampusCompass::GetStudentZoneLocations(const Student &student) const
 
         // Check whether the class is reachable
         auto distance = paths.distances.find(classLocation);
-
         if (distance == paths.distances.end() ||
             distance->second == numeric_limits<int>::max()) {
             return {};
@@ -351,21 +204,19 @@ vector<int> CampusCompass::GetStudentZoneLocations(const Student &student) const
 
         // Start at the class location
         int currentLocation = classLocation;
+
         zoneLocations.insert(currentLocation);
 
         // Follow the previous map backwards until we reach home
         while (currentLocation != student.residenceId) {
             auto previousLocation = paths.previous.find(currentLocation);
 
-            // Make sure a previous location exists
             if (previousLocation == paths.previous.end()) {
                 return {};
             }
 
             // Move backward along the shortest path
             currentLocation = previousLocation->second;
-
-            // Add this location to our collection
             zoneLocations.insert(currentLocation);
         }
     }
@@ -376,106 +227,14 @@ vector<int> CampusCompass::GetStudentZoneLocations(const Student &student) const
 }
 
 int CampusCompass::CalculateStudentZone(const Student &student) const {
-
-    // Get every location used in the student's shortest paths
+    // Get all locations used in the student's shortest paths
     vector<int> zoneLocations = GetStudentZoneLocations(student);
+
     if (zoneLocations.empty()) {
         return -1;
     }
-
-    // Create a set for quickly checking whether a location belongs to the zone
-    unordered_set<int> zoneSet(zoneLocations.begin(), zoneLocations.end());
-
-    // Keep track of locations already included in the MST
-    unordered_set<int> visited;
-
-    // Process the cheapest edge first
-    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<pair<int, int>>> edgesToCheck;
-    int totalCost = 0;
-
-    // Start at the student's residence
-    int startLocation = student.residenceId;
-    visited.insert(startLocation);
-
-    // Add the starting location's eligible edges
-    for (const Edge &edge : graph.at(startLocation)) {
-        int nextLocation = edge.destination;
-
-        // Only consider locations inside the Student Zone
-        if (zoneSet.find(nextLocation) == zoneSet.end()) {
-            continue;
-        }
-
-        // Store the edge in a consistent order
-        pair<int, int> edgeKey;
-
-        if (startLocation < nextLocation) {
-            edgeKey = {startLocation, nextLocation};
-        }
-        else {
-            edgeKey = {nextLocation, startLocation};
-        }
-
-        // Skip closed edges
-        if (closedEdges.find(edgeKey) != closedEdges.end()) {
-            continue;
-        }
-        edgesToCheck.emplace(edge.weight, nextLocation);
-    }
-
-    // Continue until every zone location has been visited
-    while (!edgesToCheck.empty() && visited.size() < zoneSet.size()) {
-
-        // Get the cheapest available edge
-        int edgeWeight = edgesToCheck.top().first;
-        int nextLocation = edgesToCheck.top().second;
-        edgesToCheck.pop();
-
-        // Skip locations already included in the MST
-        if (visited.find(nextLocation) != visited.end()) {
-            continue;
-        }
-
-        // Add the new location to the MST
-        visited.insert(nextLocation);
-        totalCost += edgeWeight;
-
-        // Look at all edges leaving the newly added location
-        for (const Edge &edge : graph.at(nextLocation)) {
-            int neighbor = edge.destination;
-
-            // Only consider locations inside the Student Zone
-            if (zoneSet.find(neighbor) == zoneSet.end()) {
-                continue;
-            }
-
-            // Skip locations already visited
-            if (visited.find(neighbor) != visited.end()) {
-                continue;
-            }
-
-            // Store the edge in a consistent order
-            pair<int, int> edgeKey;
-
-            if (nextLocation < neighbor) {
-                edgeKey = {nextLocation, neighbor};
-            }
-            else {
-                edgeKey = {neighbor, nextLocation};
-            }
-            // Skip closed edges
-            if (closedEdges.find(edgeKey) != closedEdges.end()) {
-                continue;
-            }
-            edgesToCheck.emplace(edge.weight, neighbor);
-        }
-    }
-
-    // Make sure every location was connected
-    if (visited.size() != zoneSet.size()) {
-        return -1;
-    }
-    return totalCost;
+    // Calculate the minimum spanning tree using the Graph class
+    return graph.minimumSpanningTreeCost(zoneLocations, student.residenceId);
 }
 
 // Process commands entered by the user
@@ -716,7 +475,7 @@ bool CampusCompass::ParseCommand(const string &command) {
         }
         vector<pair<int, int>> edgesToToggle;
 
-        // Read all the location pairs
+        // Read all location pairs
         for (int i = 0; i < numberOfEdges; i++) {
             int location1;
             int location2;
@@ -725,53 +484,23 @@ bool CampusCompass::ParseCommand(const string &command) {
                 cout << "unsuccessful" << endl;
                 return false;
             }
-
-            // Make sure the locations are connected
-            auto location = graph.find(location1);
-            if (location == graph.end()) {
-                cout << "unsuccessful" << endl;
-                return false;
-            }
-
-            bool edgeExists = false;
-            for (const Edge &edge : location->second) {
-
-                if (edge.destination == location2) {
-                    edgeExists = true;
-                    break;
-                }
-            }
-            if (!edgeExists) {
-                cout << "unsuccessful" << endl;
-                return false;
-            }
-
-            // Store the pair in a consistent order
-            if (location1 > location2) {
-                edgesToToggle.push_back({location2, location1});
-            }
-            else {
-                edgesToToggle.push_back({location1, location2});
-            }
+            edgesToToggle.push_back({location1, location2});
         }
 
-        // Reject additional unexpected information
+        // Reject extra information
         string extra;
+
         if (input >> extra) {
             cout << "unsuccessful" << endl;
             return false;
         }
 
-        // Toggle each edge
-        for (pair<int, int> edge : edgesToToggle) {
-            auto closedEdge = closedEdges.find(edge);
-            if (closedEdge != closedEdges.end()) {
-                closedEdges.erase(closedEdge);
-            }
-            else {
-                closedEdges.insert(edge);
-            }
+        // Ask the Graph object to toggle the edges
+        if (!graph.toggleEdgesClosure(edgesToToggle)) {
+            cout << "unsuccessful" << endl;
+            return false;
         }
+
         cout << "successful" << endl;
         return true;
     }
@@ -788,115 +517,31 @@ bool CampusCompass::ParseCommand(const string &command) {
             return false;
         }
 
-        // Find the first location
-        auto location = graph.find(location1);
-        if (location == graph.end()) {
-            cout << "DNE" << endl;
-            return true;
-        }
-
-        // Check whether an edge connects the two locations
-        bool edgeExists = false;
-
-        for (const Edge &edge : location->second) {
-            if (edge.destination == location2) {
-                edgeExists = true;
-                break;
-            }
-        }
-        if (!edgeExists) {
-            cout << "DNE" << endl;
-            return true;
-        }
-
-        // Store the edge in a consistent order
-        pair<int, int> edgeKey;
-
-        if (location1 < location2) {
-            edgeKey = {location1, location2};
-        }
-        else {
-            edgeKey = {location2, location1};
-        }
-
-        // Check whether the edge is closed
-        if (closedEdges.find(edgeKey) != closedEdges.end()) {
-            cout << "closed" << endl;
-        }
-        else {
-            cout << "open" << endl;
-        }
+        // Ask the Graph object for the edge status
+        cout << graph.checkEdgeStatus(location1, location2) << endl;
         return true;
     }
 
     // Handle isConnected command
-    if (commandType == "isConnected") {
+    if (commandType == "isConnected") {\
         int startID;
         int endID;
         string extra;
 
-        // Read the two location IDs
+        // Read both location IDs
         if (!(input >> startID >> endID) || (input >> extra)) {
             cout << "unsuccessful" << endl;
             return false;
         }
 
-        // Make sure both locations exist
-        if (graph.find(startID) == graph.end() ||
-            graph.find(endID) == graph.end()) {
-            cout << "unsuccessful" << endl;
-            return false;
-            }
-
-        // Create the BFS queue and visited set
-        queue<int> locations;
-        unordered_set<int> visited;
-
-        // Start at the first location
-        locations.push(startID);
-        visited.insert(startID);
-
-        // Continue until there are no more locations to visit
-        while (!locations.empty()) {
-            int current = locations.front();
-            locations.pop();
-
-            // Check whether we reached our destination
-            if (current == endID) {
-                cout << "successful" << endl;
-                return true;
-            }
-
-            // Look through the current location's neighbors
-            for (const Edge &edge : graph[current]) {
-                int nextLocation = edge.destination;
-
-                // Store the edge in a consistent order
-                pair<int, int> edgeKey;
-
-                if (current < nextLocation) {
-                    edgeKey = {current, nextLocation};
-                }
-                else {
-                    edgeKey = {nextLocation, current};
-                }
-
-                // Skip closed edges
-                if (closedEdges.find(edgeKey) != closedEdges.end()) {
-                    continue;
-                }
-
-                // Skip locations we already visited
-                if (visited.find(nextLocation) == visited.end()) {
-                    visited.insert(nextLocation);
-                    locations.push(nextLocation);
-                }
-            }
+        // Ask the Graph object whether a path exists
+        if (graph.isConnected(startID, endID)) {
+            cout << "successful" << endl;
         }
-
-        // No available path was found
-        cout << "unsuccessful" << endl;
-        return false;
+        else {
+            cout << "unsuccessful" << endl;
+        }
+        return true;
     }
 
     // Handle printShortestEdges command
@@ -925,7 +570,7 @@ bool CampusCompass::ParseCommand(const string &command) {
         }
 
         // Find the shortest paths from the student's residence
-        ShortestPathResult paths = Dijkstra(student->second.residenceId);
+        Graph::ShortestPathResult paths = graph.dijkstra(student->second.residenceId);
 
         // Sort the student's classes alphabetically
         vector<string> sortedClasses = student->second.classes;
@@ -1024,7 +669,7 @@ bool CampusCompass::ParseCommand(const string &command) {
     if (!isValidName(studentName) ||
         !isValidUFID(studentID) ||
         students.find(studentID) != students.end() ||
-        graph.find(residenceID) == graph.end() ||
+        !graph.hasLocation(residenceID) ||
         numberOfClasses < 1 ||
         numberOfClasses > 6) {
 
