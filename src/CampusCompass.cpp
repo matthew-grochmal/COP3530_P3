@@ -294,6 +294,192 @@ bool CampusCompass::ParseCommand(const string &command) {
         return true;
     }
 
+    // Handle the dropClass command
+    if (commandType == "dropClass") {
+        string studentID;
+        string classCode;
+        string extra;
+
+        // Read the student ID and class code
+        if (!(input >> studentID >> classCode) || (input >> extra)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Validate the student ID and class code
+        if (!isValidUFID(studentID) ||
+            !isValidClassCode(classCode)) {
+
+            cout << "unsuccessful" << endl;
+            return false;
+            }
+
+        // Check if the class exists
+        if (classInfo.find(classCode) == classInfo.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Find the student
+        auto student = students.find(studentID);
+        if (student == students.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Find the class in the student's class list
+        auto classPosition = student->second.classes.begin();
+        while (classPosition != student->second.classes.end() &&
+               *classPosition != classCode) {
+            classPosition++;
+               }
+
+        // Check whether the student has this class
+        if (classPosition == student->second.classes.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // If this is the student's only class, remove the student
+        if (student->second.classes.size() == 1) {
+            students.erase(student);
+        }
+        else {
+            // Otherwise, remove only the specified class
+            student->second.classes.erase(classPosition);
+        }
+        cout << "successful" << endl;
+        return true;
+    }
+
+    // Handle replaceClass command
+    if (commandType == "replaceClass") {
+        string studentID;
+        string oldCode;
+        string newCode;
+        string extra;
+
+        // Read the student ID and both class codes
+        if (!(input >> studentID >> oldCode >> newCode) ||
+            (input >> extra)) {
+            cout << "unsuccessful" << endl;
+            return false;
+            }
+
+        // Validate the input formats
+        if (!isValidUFID(studentID) || !isValidClassCode(oldCode) || !isValidClassCode(newCode)) {
+            cout << "unsuccessful" << endl;
+            return false;
+            }
+
+        // Make sure the replacement class exists
+        if (classInfo.find(newCode) == classInfo.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Find the student
+        auto student = students.find(studentID);
+
+        if (student == students.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Check whether the student has both classes
+        bool hasOldClass = false;
+        bool hasNewClass = false;
+
+        for (string code : student->second.classes) {
+            if (code == oldCode) {
+                hasOldClass = true;
+            }
+            if (code == newCode) {
+                hasNewClass = true;
+            }
+        }
+
+        // Reject invalid replacements
+        if (!hasOldClass || hasNewClass) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Replace the old class with the new class
+        for (string &code : student->second.classes) {
+            if (code == oldCode) {
+                code = newCode;
+                break;
+            }
+        }
+        cout << "successful" << endl;
+        return true;
+    }
+
+    // Handle removeClass command
+    if (commandType == "removeClass") {
+        string classCode;
+        string extra;
+
+        // Read the class code
+        if (!(input >> classCode) || (input >> extra)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Validate the class code
+        if (!isValidClassCode(classCode)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Check whether the class exists
+        if (classInfo.find(classCode) == classInfo.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+        int droppedCount = 0;
+
+        // Go through every student
+        auto student = students.begin();
+        while (student != students.end()) {
+
+            // Look through the student's classes
+            auto classPosition = student->second.classes.begin();
+            while (classPosition != student->second.classes.end() &&
+                   *classPosition != classCode) {
+                classPosition++;
+                   }
+
+            // Check whether the student has this class
+            if (classPosition != student->second.classes.end()) {
+
+                // Remove the class
+                student->second.classes.erase(classPosition);
+                droppedCount++;
+
+                // Remove the student if they have no classes left
+                if (student->second.classes.empty()) {
+                    student = students.erase(student);
+                }
+                else {
+                    student++;
+                }
+            }
+            else {
+                student++;
+            }
+        }
+
+        // Reject the command if nobody was enrolled
+        if (droppedCount == 0) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+        cout << droppedCount << endl;
+        return true;
+    }
+
     // Handle insert command
     if (commandType != "insert") {
         cout << "unsuccessful" << endl;
@@ -302,7 +488,6 @@ bool CampusCompass::ParseCommand(const string &command) {
 
     // Reads the quoted student name
     input >> ws;
-
     if (input.peek() != '"') {
         cout << "unsuccessful" << endl;
         return false;
@@ -310,7 +495,6 @@ bool CampusCompass::ParseCommand(const string &command) {
 
     // Skips the opening quotation mark
     input.get();
-
     string studentName;
 
     //Read everything until the closing quotation mark
