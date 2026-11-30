@@ -1,10 +1,17 @@
 #include <catch2/catch_test_macros.hpp>
 #include <iostream>
-
-// change if you choose to use a different header name
+#include <sstream>
 #include "CampusCompass.h"
-
 using namespace std;
+
+// helper func to temp redirect cout
+string captureOutput(CampusCompass &compass, const string &command) {
+    ostringstream output;
+    streambuf *oldOutput = cout.rdbuf(output.rdbuf());
+    compass.ParseCommand(command);
+    cout.rdbuf(oldOutput);
+    return output.str();
+}
 
 // the syntax for defining a test is below. It is important for the name to be
 // unique, but you can group multiple tests with [tags]. A test can have
@@ -250,4 +257,97 @@ TEST_CASE("Remove nonexistent class", "[removeClass]") {
     REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
 
     REQUIRE_FALSE(compass.ParseCommand("removeClass ZZZ9999"));
+}
+
+TEST_CASE("Toggle one edge closure", "[roads]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(compass.ParseCommand("toggleEdgesClosure 1 1 2"));
+
+    // Toggle the same edge again to reopen it
+    REQUIRE(compass.ParseCommand("toggleEdgesClosure 1 2 1"));
+}
+
+TEST_CASE("Toggle multiple edge closures", "[roads]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(compass.ParseCommand("toggleEdgesClosure 2 1 2 1 4"));
+}
+
+TEST_CASE("Reject incomplete edge closure command", "[roads]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE_FALSE(compass.ParseCommand("toggleEdgesClosure 2 1 2"));
+}
+
+TEST_CASE("Check open edge status", "[checkEdgeStatus]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(captureOutput(compass, "checkEdgeStatus 1 2") == "open\n");
+}
+
+TEST_CASE("Check closed edge status", "[checkEdgeStatus]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(captureOutput(compass, "toggleEdgesClosure 1 1 2") == "successful\n");
+
+    REQUIRE(captureOutput(compass, "checkEdgeStatus 1 2") == "closed\n");
+
+    // Check that reversing the location order gives the same result
+    REQUIRE(captureOutput(compass, "checkEdgeStatus 2 1") == "closed\n");
+}
+
+TEST_CASE("Check nonexistent edge status", "[checkEdgeStatus]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(captureOutput(compass, "checkEdgeStatus 99999 100000") == "DNE\n");
+}
+
+TEST_CASE("Check connected locations", "[isConnected]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(captureOutput(compass, "isConnected 1 2") == "successful\n");
+}
+
+TEST_CASE("Check disconnected locations", "[isConnected]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    // Both locations exist but belong to separate components
+    REQUIRE(captureOutput(compass, "isConnected 1 26") == "unsuccessful\n");
+}
+
+TEST_CASE("Check connectivity after closing an edge", "[isConnected]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    // Locations 26 and 36 are connected by a single edge
+    REQUIRE(compass.ParseCommand("toggleEdgesClosure 1 26 36"));
+
+    REQUIRE(captureOutput(compass, "isConnected 26 36") == "unsuccessful\n");
 }

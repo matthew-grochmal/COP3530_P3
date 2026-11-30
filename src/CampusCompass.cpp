@@ -4,6 +4,9 @@
 #include <sstream>
 #include <vector>
 #include <string>
+#include <queue>
+#include <unordered_map>
+#include <unordered_set>
 using namespace std;
 
 // Helper function to remove extra whitespace.
@@ -478,6 +481,200 @@ bool CampusCompass::ParseCommand(const string &command) {
         }
         cout << droppedCount << endl;
         return true;
+    }
+
+    // Handle toggleEdgesClosure command
+    if (commandType == "toggleEdgesClosure") {
+        int numberOfEdges;
+
+        // Read the number of edges
+        if (!(input >> numberOfEdges) || numberOfEdges < 0) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+        vector<pair<int, int>> edgesToToggle;
+
+        // Read all the location pairs
+        for (int i = 0; i < numberOfEdges; i++) {
+            int location1;
+            int location2;
+
+            if (!(input >> location1 >> location2)) {
+                cout << "unsuccessful" << endl;
+                return false;
+            }
+
+            // Make sure the locations are connected
+            auto location = graph.find(location1);
+            if (location == graph.end()) {
+                cout << "unsuccessful" << endl;
+                return false;
+            }
+
+            bool edgeExists = false;
+            for (const Edge &edge : location->second) {
+
+                if (edge.destination == location2) {
+                    edgeExists = true;
+                    break;
+                }
+            }
+            if (!edgeExists) {
+                cout << "unsuccessful" << endl;
+                return false;
+            }
+
+            // Store the pair in a consistent order
+            if (location1 > location2) {
+                edgesToToggle.push_back({location2, location1});
+            }
+            else {
+                edgesToToggle.push_back({location1, location2});
+            }
+        }
+
+        // Reject additional unexpected information
+        string extra;
+        if (input >> extra) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Toggle each edge
+        for (pair<int, int> edge : edgesToToggle) {
+            auto closedEdge = closedEdges.find(edge);
+            if (closedEdge != closedEdges.end()) {
+                closedEdges.erase(closedEdge);
+            }
+            else {
+                closedEdges.insert(edge);
+            }
+        }
+        cout << "successful" << endl;
+        return true;
+    }
+
+    // Handle checkEdgeStatus command
+    if (commandType == "checkEdgeStatus") {
+        int location1;
+        int location2;
+        string extra;
+
+        // Read both location IDs
+        if (!(input >> location1 >> location2) || (input >> extra)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Find the first location
+        auto location = graph.find(location1);
+        if (location == graph.end()) {
+            cout << "DNE" << endl;
+            return true;
+        }
+
+        // Check whether an edge connects the two locations
+        bool edgeExists = false;
+
+        for (const Edge &edge : location->second) {
+            if (edge.destination == location2) {
+                edgeExists = true;
+                break;
+            }
+        }
+        if (!edgeExists) {
+            cout << "DNE" << endl;
+            return true;
+        }
+
+        // Store the edge in a consistent order
+        pair<int, int> edgeKey;
+
+        if (location1 < location2) {
+            edgeKey = {location1, location2};
+        }
+        else {
+            edgeKey = {location2, location1};
+        }
+
+        // Check whether the edge is closed
+        if (closedEdges.find(edgeKey) != closedEdges.end()) {
+            cout << "closed" << endl;
+        }
+        else {
+            cout << "open" << endl;
+        }
+        return true;
+    }
+
+    // Handle isConnected command
+    if (commandType == "isConnected") {
+        int startID;
+        int endID;
+        string extra;
+
+        // Read the two location IDs
+        if (!(input >> startID >> endID) || (input >> extra)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Make sure both locations exist
+        if (graph.find(startID) == graph.end() ||
+            graph.find(endID) == graph.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+            }
+
+        // Create the BFS queue and visited set
+        queue<int> locations;
+        unordered_set<int> visited;
+
+        // Start at the first location
+        locations.push(startID);
+        visited.insert(startID);
+
+        // Continue until there are no more locations to visit
+        while (!locations.empty()) {
+            int current = locations.front();
+            locations.pop();
+
+            // Check whether we reached our destination
+            if (current == endID) {
+                cout << "successful" << endl;
+                return true;
+            }
+
+            // Look through the current location's neighbors
+            for (const Edge &edge : graph[current]) {
+                int nextLocation = edge.destination;
+
+                // Store the edge in a consistent order
+                pair<int, int> edgeKey;
+
+                if (current < nextLocation) {
+                    edgeKey = {current, nextLocation};
+                }
+                else {
+                    edgeKey = {nextLocation, current};
+                }
+
+                // Skip closed edges
+                if (closedEdges.find(edgeKey) != closedEdges.end()) {
+                    continue;
+                }
+
+                // Skip locations we already visited
+                if (visited.find(nextLocation) == visited.end()) {
+                    visited.insert(nextLocation);
+                    locations.push(nextLocation);
+                }
+            }
+        }
+
+        // No available path was found
+        cout << "unsuccessful" << endl;
+        return false;
     }
 
     // Handle insert command
