@@ -1,25 +1,36 @@
 #include <iostream>
-
+#include <string>
+#include <limits>
 #include "CampusCompass.h"
-
 using namespace std;
 
 int main() {
-    // initialize your main project object
+    // Initialize the project
     CampusCompass compass;
 
-    // ingest CSV data
-    compass.ParseCSV("data/edges.csv", "data/classes.csv");
+    // Load campus data
+    if (!compass.ParseCSV("data/edges.csv", "data/classes.csv")) {
+        cerr << "Failed to load campus data" << endl;
+        return 1;
+    }
 
-    // the below is example code for parsing commandline input
-    int no_of_lines;
+    // Read the number of commands
+    int numberOfCommands;
+
+    if (!(cin >> numberOfCommands)) {
+        return 1;
+    }
+
+    // Clear the remaining newline
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
     string command;
-    cin >> no_of_lines;
-    cin.ignore(); // ignore newline that first cin left over
-    for (int i = 0; i < no_of_lines; i++) {
-        getline(cin, command);
 
-        // parse your commands however you see fit
+    // Process each command
+    for (int i = 0; i < numberOfCommands; i++) {
+        if (!getline(cin, command)) {
+            break;
+        }
         compass.ParseCommand(command);
     }
+    return 0;
 }
