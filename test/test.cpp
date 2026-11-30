@@ -13,16 +13,13 @@ string captureOutput(CampusCompass &compass, const string &command) {
     return output.str();
 }
 
-// the syntax for defining a test is below. It is important for the name to be
-// unique, but you can group multiple tests with [tags]. A test can have
-// [multiple][tags] using that syntax.
+//csv
 TEST_CASE("Campus CSV files load successfully", "[csv]") {
 
   CampusCompass compass;
   REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
 
 }
-
 TEST_CASE("Campus CSV loading rejects missing files", "[csv]") {
   CampusCompass compass;
 
@@ -32,7 +29,8 @@ TEST_CASE("Campus CSV loading rejects missing files", "[csv]") {
 
 }
 
-TEST_CASE("Valid student insertion", "[insert]") {
+//student management
+TEST_CASE("Valid student insertion", "[insert][student]") {
 
     CampusCompass compass;
 
@@ -42,8 +40,7 @@ TEST_CASE("Valid student insertion", "[insert]") {
         "insert \"Matthew Smith\" 12345678 20 2 COP3530 MAC2311"
     ));
 }
-
-TEST_CASE("Duplicate UFID insertion fails", "[insert]") {
+TEST_CASE("Duplicate UFID insertion fails", "[insert][student]") {
 
     CampusCompass compass;
 
@@ -57,8 +54,7 @@ TEST_CASE("Duplicate UFID insertion fails", "[insert]") {
         "insert \"John Smith\" 12345678 20 2 COP3530 MAC2311"
     ));
 }
-
-TEST_CASE("Invalid UFID insertion fails", "[insert]") {
+TEST_CASE("Invalid UFID insertion fails", "[insert][student]") {
 
     CampusCompass compass;
 
@@ -68,8 +64,7 @@ TEST_CASE("Invalid UFID insertion fails", "[insert]") {
         "insert \"Matthew Smith\" 1234567 20 2 COP3530 MAC2311"
     ));
 }
-
-TEST_CASE("Remove existing student", "[remove]") {
+TEST_CASE("Remove existing student", "[remove][student]") {
 
     CampusCompass compass;
 
@@ -84,8 +79,7 @@ TEST_CASE("Remove existing student", "[remove]") {
     // The student should no longer exist
     REQUIRE_FALSE(compass.ParseCommand("remove 12345678"));
 }
-
-TEST_CASE("Remove nonexistent student", "[remove]") {
+TEST_CASE("Remove nonexistent student", "[remove][student]") {
 
     CampusCompass compass;
 
@@ -93,8 +87,7 @@ TEST_CASE("Remove nonexistent student", "[remove]") {
 
     REQUIRE_FALSE(compass.ParseCommand("remove 12345678"));
 }
-
-TEST_CASE("Remove student with invalid UFID", "[remove]") {
+TEST_CASE("Remove student with invalid UFID", "[remove][student]") {
 
     CampusCompass compass;
 
@@ -102,8 +95,7 @@ TEST_CASE("Remove student with invalid UFID", "[remove]") {
 
     REQUIRE_FALSE(compass.ParseCommand("remove 1234567"));
 }
-
-TEST_CASE("Drop class from student", "[dropClass]") {
+TEST_CASE("Drop class from student", "[dropClass][student]") {
 
     CampusCompass compass;
 
@@ -121,8 +113,7 @@ TEST_CASE("Drop class from student", "[dropClass]") {
     // The student should now be removed
     REQUIRE_FALSE(compass.ParseCommand("remove 12345678"));
 }
-
-TEST_CASE("Drop class from nonexistent student", "[dropClass]") {
+TEST_CASE("Drop class from nonexistent student", "[dropClass][student]") {
 
     CampusCompass compass;
 
@@ -132,8 +123,7 @@ TEST_CASE("Drop class from nonexistent student", "[dropClass]") {
         "dropClass 12345678 COP3530"
     ));
 }
-
-TEST_CASE("Drop class student does not have", "[dropClass]") {
+TEST_CASE("Drop class student does not have", "[dropClass][student]") {
 
     CampusCompass compass;
 
@@ -147,8 +137,7 @@ TEST_CASE("Drop class student does not have", "[dropClass]") {
         "dropClass 12345678 CDA3101"
     ));
 }
-
-TEST_CASE("Replace class successfully", "[replaceClass]") {
+TEST_CASE("Replace class successfully", "[replaceClass][student]") {
 
     CampusCompass compass;
 
@@ -172,8 +161,7 @@ TEST_CASE("Replace class successfully", "[replaceClass]") {
         "dropClass 12345678 COP3530"
     ));
 }
-
-TEST_CASE("Replace class already enrolled", "[replaceClass]") {
+TEST_CASE("Replace class already enrolled", "[replaceClass][student]") {
 
     CampusCompass compass;
 
@@ -187,8 +175,7 @@ TEST_CASE("Replace class already enrolled", "[replaceClass]") {
         "replaceClass 12345678 COP3530 MAC2311"
     ));
 }
-
-TEST_CASE("Replace class that student does not have", "[replaceClass]") {
+TEST_CASE("Replace class that student does not have", "[replaceClass][student]") {
 
     CampusCompass compass;
 
@@ -202,8 +189,7 @@ TEST_CASE("Replace class that student does not have", "[replaceClass]") {
         "replaceClass 12345678 CDA3101 EEL3701"
     ));
 }
-
-TEST_CASE("Replace class with nonexistent class", "[replaceClass]") {
+TEST_CASE("Replace class with nonexistent class", "[replaceClass][student]") {
 
     CampusCompass compass;
 
@@ -217,8 +203,7 @@ TEST_CASE("Replace class with nonexistent class", "[replaceClass]") {
         "replaceClass 12345678 COP3530 ZZZ9999"
     ));
 }
-
-TEST_CASE("Remove class from multiple students", "[removeClass]") {
+TEST_CASE("Remove class from multiple students", "[removeClass][student]") {
 
     CampusCompass compass;
 
@@ -240,8 +225,7 @@ TEST_CASE("Remove class from multiple students", "[removeClass]") {
     // John had only COP3530, so he should have been deleted
     REQUIRE_FALSE(compass.ParseCommand("remove 87654321"));
 }
-
-TEST_CASE("Remove class with no enrolled students", "[removeClass]") {
+TEST_CASE("Remove class with no enrolled students", "[removeClass][student]") {
 
     CampusCompass compass;
 
@@ -249,8 +233,7 @@ TEST_CASE("Remove class with no enrolled students", "[removeClass]") {
 
     REQUIRE_FALSE(compass.ParseCommand("removeClass COP3530"));
 }
-
-TEST_CASE("Remove nonexistent class", "[removeClass]") {
+TEST_CASE("Remove nonexistent class", "[removeClass][student]") {
 
     CampusCompass compass;
 
@@ -259,7 +242,8 @@ TEST_CASE("Remove nonexistent class", "[removeClass]") {
     REQUIRE_FALSE(compass.ParseCommand("removeClass ZZZ9999"));
 }
 
-TEST_CASE("Toggle one edge closure", "[roads]") {
+//roads management
+TEST_CASE("Toggle one edge closure", "[toggleEdgesClosure][roads]") {
 
     CampusCompass compass;
 
@@ -270,8 +254,7 @@ TEST_CASE("Toggle one edge closure", "[roads]") {
     // Toggle the same edge again to reopen it
     REQUIRE(compass.ParseCommand("toggleEdgesClosure 1 2 1"));
 }
-
-TEST_CASE("Toggle multiple edge closures", "[roads]") {
+TEST_CASE("Toggle multiple edge closures", "[toggleEdgesClosure][roads]") {
 
     CampusCompass compass;
 
@@ -279,8 +262,7 @@ TEST_CASE("Toggle multiple edge closures", "[roads]") {
 
     REQUIRE(compass.ParseCommand("toggleEdgesClosure 2 1 2 1 4"));
 }
-
-TEST_CASE("Reject incomplete edge closure command", "[roads]") {
+TEST_CASE("Reject incomplete edge closure command", "[toggleEdgesClosure][roads]") {
 
     CampusCompass compass;
 
@@ -288,8 +270,7 @@ TEST_CASE("Reject incomplete edge closure command", "[roads]") {
 
     REQUIRE_FALSE(compass.ParseCommand("toggleEdgesClosure 2 1 2"));
 }
-
-TEST_CASE("Check open edge status", "[checkEdgeStatus]") {
+TEST_CASE("Check open edge status", "[checkEdgeStatus][roads]") {
 
     CampusCompass compass;
 
@@ -297,8 +278,7 @@ TEST_CASE("Check open edge status", "[checkEdgeStatus]") {
 
     REQUIRE(captureOutput(compass, "checkEdgeStatus 1 2") == "open\n");
 }
-
-TEST_CASE("Check closed edge status", "[checkEdgeStatus]") {
+TEST_CASE("Check closed edge status", "[checkEdgeStatus][roads]") {
 
     CampusCompass compass;
 
@@ -311,8 +291,7 @@ TEST_CASE("Check closed edge status", "[checkEdgeStatus]") {
     // Check that reversing the location order gives the same result
     REQUIRE(captureOutput(compass, "checkEdgeStatus 2 1") == "closed\n");
 }
-
-TEST_CASE("Check nonexistent edge status", "[checkEdgeStatus]") {
+TEST_CASE("Check nonexistent edge status", "[checkEdgeStatus][roads]") {
 
     CampusCompass compass;
 
@@ -320,8 +299,7 @@ TEST_CASE("Check nonexistent edge status", "[checkEdgeStatus]") {
 
     REQUIRE(captureOutput(compass, "checkEdgeStatus 99999 100000") == "DNE\n");
 }
-
-TEST_CASE("Check connected locations", "[isConnected]") {
+TEST_CASE("Check connected locations", "[isConnected][roads]") {
 
     CampusCompass compass;
 
@@ -329,8 +307,7 @@ TEST_CASE("Check connected locations", "[isConnected]") {
 
     REQUIRE(captureOutput(compass, "isConnected 1 2") == "successful\n");
 }
-
-TEST_CASE("Check disconnected locations", "[isConnected]") {
+TEST_CASE("Check disconnected locations", "[isConnected][roads]") {
 
     CampusCompass compass;
 
@@ -339,8 +316,7 @@ TEST_CASE("Check disconnected locations", "[isConnected]") {
     // Both locations exist but belong to separate components
     REQUIRE(captureOutput(compass, "isConnected 1 26") == "unsuccessful\n");
 }
-
-TEST_CASE("Check connectivity after closing an edge", "[isConnected]") {
+TEST_CASE("Check connectivity after closing an edge", "[isConnected][roads]") {
 
     CampusCompass compass;
 
@@ -350,4 +326,57 @@ TEST_CASE("Check connectivity after closing an edge", "[isConnected]") {
     REQUIRE(compass.ParseCommand("toggleEdgesClosure 1 26 36"));
 
     REQUIRE(captureOutput(compass, "isConnected 26 36") == "unsuccessful\n");
+}
+
+//dijkstra
+TEST_CASE("Print shortest distances", "[dijkstra]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(compass.ParseCommand(
+        "insert \"Matthew Smith\" 12345678 20 2 MAC2311 COP3530"
+    ));
+
+    string expected = R"(Time For Shortest Edges: Matthew Smith
+COP3530: 20
+MAC2311: 15
+)";
+
+    REQUIRE(captureOutput(compass, "printShortestEdges 12345678") == expected);
+}
+TEST_CASE("Print shortest distances with unreachable class", "[dijkstra]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(compass.ParseCommand(
+        "insert \"Matthew Smith\" 12345678 20 1 ENC1102"
+    ));
+
+    string expected = R"(Time For Shortest Edges: Matthew Smith
+ENC1102: -1
+)";
+
+    REQUIRE(captureOutput(compass, "printShortestEdges 12345678") == expected);
+}
+TEST_CASE("Print shortest distances with a closed edge", "[dijkstra]") {
+
+    CampusCompass compass;
+
+    REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+
+    REQUIRE(compass.ParseCommand(
+        "insert \"Matthew Smith\" 12345678 20 1 COP3530"
+    ));
+
+    REQUIRE(compass.ParseCommand("toggleEdgesClosure 1 8 20"));
+
+    string expected = R"(Time For Shortest Edges: Matthew Smith
+COP3530: -1
+)";
+
+    REQUIRE(captureOutput(compass, "printShortestEdges 12345678") == expected);
 }

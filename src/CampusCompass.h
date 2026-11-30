@@ -23,6 +23,11 @@ private:
         int residenceId;
         std::vector<std::string> classes;
     };
+    struct ShortestPathResult {
+        unordered_map<int, int> distances;
+        unordered_map<int, int> previous;
+    };
+    ShortestPathResult Dijkstra(int startID) const;
     std::unordered_map<int, std::vector<Edge>> graph;
     std::unordered_map<int, std::string> locationNames;
     std::unordered_map<std::string, ClassInfo> classInfo;

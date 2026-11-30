@@ -7,6 +7,8 @@
 #include <queue>
 #include <unordered_map>
 #include <unordered_set>
+#include <algorithm>
+#include <limits>
 using namespace std;
 
 // Helper function to remove extra whitespace.
@@ -255,6 +257,72 @@ bool CampusCompass::ParseCSV(const string &edges_filepath, const string &classes
     return true;
 }
 
+
+CampusCompass::ShortestPathResult CampusCompass::Dijkstra(int startID) const {
+    ShortestPathResult result;
+
+    // Set every location's initial distance to infinity
+    for (const auto &location : graph) {
+        result.distances[location.first] = numeric_limits<int>::max();
+    }
+
+    // Make sure the starting location exists
+    if (result.distances.find(startID) == result.distances.end()) {
+        return result;
+    }
+
+    // Process the closest location first
+    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<pair<int, int>>> locations;
+
+    // The distance from the starting location to itself is zero
+    result.distances[startID] = 0;
+    locations.push({0, startID});
+
+    // Continue until there are no more locations to process
+    while (!locations.empty()) {
+        int currentDistance = locations.top().first;
+        int currentLocation = locations.top().second;
+        locations.pop();
+
+        // Skip outdated entries
+        if (currentDistance != result.distances[currentLocation]) {
+            continue;
+        }
+
+        // Check every neighboring location
+        for (const Edge &edge : graph.at(currentLocation)) {
+            int nextLocation = edge.destination;
+
+            // Store the edge in a consistent order
+            pair<int, int> edgeKey;
+
+            if (currentLocation < nextLocation) {
+                edgeKey = {currentLocation, nextLocation};
+            }
+            else {
+                edgeKey = {nextLocation, currentLocation};
+            }
+
+            // Skip closed edges
+            if (closedEdges.find(edgeKey) != closedEdges.end()) {
+                continue;
+            }
+
+            // Calculate the distance through this neighbor
+            int newDistance = currentDistance + edge.weight;
+
+            // Check whether we found a shorter path
+            if (newDistance < result.distances[nextLocation]) {
+                result.distances[nextLocation] = newDistance;
+
+                // Remember the previous location
+                result.previous[nextLocation] = currentLocation;
+                locations.push({newDistance, nextLocation});
+            }
+        }
+    }
+    return result;
+}
 
 // Process commands entered by the user
 bool CampusCompass::ParseCommand(const string &command) {
@@ -675,6 +743,60 @@ bool CampusCompass::ParseCommand(const string &command) {
         // No available path was found
         cout << "unsuccessful" << endl;
         return false;
+    }
+
+    // Handle printShortestEdges command
+    if (commandType == "printShortestEdges") {
+        string studentID;
+        string extra;
+
+        // Read the student ID
+        if (!(input >> studentID) || (input >> extra)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Validate the student ID
+        if (!isValidUFID(studentID)) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Find the student
+        auto student = students.find(studentID);
+
+        if (student == students.end()) {
+            cout << "unsuccessful" << endl;
+            return false;
+        }
+
+        // Find the shortest paths from the student's residence
+        ShortestPathResult paths = Dijkstra(student->second.residenceId);
+
+        // Sort the student's classes alphabetically
+        vector<string> sortedClasses = student->second.classes;
+
+        sort(sortedClasses.begin(), sortedClasses.end());
+
+        // Print the student's name
+        cout << "Time For Shortest Edges: "
+             << student->second.name << endl;
+
+        // Print the shortest distance to each class
+        for (const string &classCode : sortedClasses) {
+            int locationID = classInfo.at(classCode).locationId;
+            int shortestDistance = -1;
+            auto distance = paths.distances.find(locationID);
+
+            // Check whether the class location is reachable
+            if (distance != paths.distances.end() &&
+                distance->second != numeric_limits<int>::max()) {
+                shortestDistance = distance->second;
+                }
+            cout << classCode << ": "
+                 << shortestDistance << endl;
+        }
+        return true;
     }
 
     // Handle insert command
